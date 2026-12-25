@@ -268,6 +268,7 @@ func TestResultSummarizerShouldLogResults(t *testing.T) {
 		tc := tc // Pinning ranged variable, more info: https://github.com/kyoh86/scopelint
 		t.Run(tc.result.Target.Path, func(t *testing.T) {
 			t.Parallel()
+
 			logger, loggerBuffer := test.NewLogger()
 			sut := summarizer.NewResultSummarizer(tree.NewResultTreeProducer(), logger)
 

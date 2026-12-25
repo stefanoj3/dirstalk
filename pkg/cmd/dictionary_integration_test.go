@@ -1,7 +1,7 @@
 package cmd_test
 
 import (
-	"io/ioutil"
+	"os"
 	"testing"
 
 	"github.com/stefanoj3/dirstalk/pkg/common/test"
@@ -16,11 +16,12 @@ func TestDictionaryGenerateCommand(t *testing.T) {
 
 	testFilePath := "testdata/" + test.RandStringRunes(10)
 	defer removeTestFile(testFilePath)
+
 	err := executeCommand(c, "dictionary.generate", ".", "-o", testFilePath)
 	assert.NoError(t, err)
 
 	//nolint:gosec
-	content, err := ioutil.ReadFile(testFilePath)
+	content, err := os.ReadFile(testFilePath)
 	assert.NoError(t, err)
 
 	// Ensure the command ran and produced some of the expected output

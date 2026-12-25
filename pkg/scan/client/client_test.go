@@ -1,6 +1,7 @@
 package client_test
 
 import (
+	"crypto/tls"
 	"net/http"
 	"net/url"
 	"testing"
@@ -27,6 +28,7 @@ func TestWhenRemoteIsTooSlowClientShouldTimeout(t *testing.T) {
 		nil,
 		nil,
 		true,
+		false,
 		false,
 		nil,
 	)
@@ -76,6 +78,7 @@ func TestShouldForwardProvidedCookiesWhenUsingJar(t *testing.T) {
 		true,
 		cookies,
 		map[string]string{},
+		false,
 		false,
 		false,
 		u,
@@ -143,6 +146,7 @@ func TestShouldForwardCookiesWhenJarIsDisabled(t *testing.T) {
 		map[string]string{},
 		true,
 		false,
+		false,
 		u,
 	)
 	assert.NoError(t, err)
@@ -187,6 +191,7 @@ func TestShouldForwardProvidedHeader(t *testing.T) {
 		map[string]string{headerName: headerValue},
 		true,
 		false,
+		false,
 		u,
 	)
 	assert.NoError(t, err)
@@ -216,6 +221,7 @@ func TestShouldFailToCreateAClientWithInvalidSocks5Url(t *testing.T) {
 		map[string]string{},
 		true,
 		false,
+		false,
 		nil,
 	)
 	assert.Nil(t, c)
@@ -241,6 +247,7 @@ func TestShouldNotRepeatTheSameRequestTwice(t *testing.T) {
 		nil,
 		nil,
 		true,
+		false,
 		false,
 		u,
 	)
@@ -281,6 +288,7 @@ func TestShouldFailToCommunicateWithServerHavingInvalidSSLCertificates(t *testin
 		nil,
 		true,
 		false,
+		false,
 		u,
 	)
 	assert.NoError(t, err)
@@ -318,6 +326,7 @@ func TestShouldBeAbleToSkipSSLCertificatesCheck(t *testing.T) {
 		nil,
 		true,
 		true,
+		false,
 		u,
 	)
 	assert.NoError(t, err)
@@ -333,5 +342,159 @@ func TestShouldBeAbleToSkipSSLCertificatesCheck(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, res.StatusCode)
 
 	// the request should hit the handler
+	assert.Equal(t, 1, serverAssertion.Len())
+}
+
+func TestShouldFailToCommunicateWithServerAcceptingOnlyLegacyTLSCiphers(t *testing.T) {
+	testCases := []struct {
+		scenario                            string
+		shouldSkipSSLCertificatesValidation bool
+		shouldEnableLegacyTLSCiphers        bool
+		expectedError                       string
+	}{
+		{
+			scenario:                            "legacy ciphers are not enabled",
+			shouldSkipSSLCertificatesValidation: true,
+			shouldEnableLegacyTLSCiphers:        false,
+			expectedError:                       "handshake failure",
+		},
+		{
+			scenario:                            "legacy ciphers are enabled, the certificate is still validated",
+			shouldSkipSSLCertificatesValidation: false,
+			shouldEnableLegacyTLSCiphers:        true,
+			expectedError:                       "certificate",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.scenario, func(t *testing.T) {
+			testServer, serverAssertion := test.NewLegacyTLSServerWithAssertion(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}),
+				tls.TLS_RSA_WITH_AES_128_CBC_SHA,
+			)
+			defer testServer.Close()
+
+			u, err := url.Parse(testServer.URL)
+			assert.NoError(t, err)
+
+			c, err := client.NewClientFromConfig(
+				1500,
+				nil,
+				"",
+				false,
+				nil,
+				nil,
+				true,
+				tc.shouldSkipSSLCertificatesValidation,
+				tc.shouldEnableLegacyTLSCiphers,
+				u,
+			)
+			assert.NoError(t, err)
+
+			req, err := http.NewRequest(http.MethodGet, u.String(), nil)
+			assert.NoError(t, err)
+
+			res, err := c.Do(req) //nolint:bodyclose
+			assert.Error(t, err)
+			assert.Nil(t, res)
+
+			assert.Contains(t, err.Error(), tc.expectedError)
+
+			// the request should NOT hit the handler
+			assert.Equal(t, 0, serverAssertion.Len())
+		})
+	}
+}
+
+func TestShouldBeAbleToEnableLegacyTLSCiphers(t *testing.T) {
+	legacyCipherSuites := []uint16{
+		tls.TLS_RSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_RSA_WITH_AES_128_CBC_SHA,
+		tls.TLS_RSA_WITH_AES_256_CBC_SHA,
+		tls.TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA,
+		tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,
+	}
+
+	for _, cipherSuite := range legacyCipherSuites {
+		t.Run(tls.CipherSuiteName(cipherSuite), func(t *testing.T) {
+			testServer, serverAssertion := test.NewLegacyTLSServerWithAssertion(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.WriteHeader(http.StatusNoContent)
+				}),
+				cipherSuite,
+			)
+			defer testServer.Close()
+
+			u, err := url.Parse(testServer.URL)
+			assert.NoError(t, err)
+
+			c, err := client.NewClientFromConfig(
+				1500,
+				nil,
+				"",
+				false,
+				nil,
+				nil,
+				true,
+				true,
+				true,
+				u,
+			)
+			assert.NoError(t, err)
+
+			req, err := http.NewRequest(http.MethodGet, u.String(), nil)
+			assert.NoError(t, err)
+
+			res, err := c.Do(req)
+			assert.NoError(t, err)
+
+			res.Body.Close() //nolint:errcheck,gosec
+
+			assert.Equal(t, http.StatusNoContent, res.StatusCode)
+			assert.Equal(t, cipherSuite, res.TLS.CipherSuite)
+
+			// the request should hit the handler
+			assert.Equal(t, 1, serverAssertion.Len())
+		})
+	}
+}
+
+func TestEnablingLegacyTLSCiphersShouldNotPreventUsingModernOnes(t *testing.T) {
+	testServer, serverAssertion := test.NewTSLServerWithAssertion(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		}),
+	)
+	defer testServer.Close()
+
+	u, err := url.Parse(testServer.URL)
+	assert.NoError(t, err)
+
+	c, err := client.NewClientFromConfig(
+		1500,
+		nil,
+		"",
+		false,
+		nil,
+		nil,
+		true,
+		true,
+		true,
+		u,
+	)
+	assert.NoError(t, err)
+
+	req, err := http.NewRequest(http.MethodGet, u.String(), nil)
+	assert.NoError(t, err)
+
+	res, err := c.Do(req)
+	assert.NoError(t, err)
+
+	res.Body.Close() //nolint:errcheck,gosec
+
+	assert.Equal(t, http.StatusNoContent, res.StatusCode)
+	assert.Equal(t, uint16(tls.VersionTLS13), res.TLS.Version)
+
 	assert.Equal(t, 1, serverAssertion.Len())
 }

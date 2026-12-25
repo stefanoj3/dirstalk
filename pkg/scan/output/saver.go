@@ -14,7 +14,7 @@ var (
 )
 
 func NewFileSaver(path string) (Saver, error) {
-	file, err := os.Create(path)
+	file, err := os.Create(path) // #nosec
 	if err != nil {
 		return Saver{}, errors.Wrapf(err, "failed to create file `%s` for output", path)
 	}

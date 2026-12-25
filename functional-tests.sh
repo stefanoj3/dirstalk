@@ -88,6 +88,7 @@ assert_contains "$SCAN_RESULT" "\-\-socks5" "socks5 help is expected to be print
 assert_contains "$SCAN_RESULT" "\-\-threads" "threads help is expected to be printed"
 assert_contains "$SCAN_RESULT" "\-\-user-agent" "user-agent help is expected to be printed"
 assert_contains "$SCAN_RESULT" "\-\-scan-depth" "scan-depth help is expected to be printed"
+assert_contains "$SCAN_RESULT" "\-\-tls-legacy-ciphers" "tls-legacy-ciphers help is expected to be printed"
 
 assert_not_contains "$SCAN_RESULT" "error" "no error is expected when priting scan help"
 

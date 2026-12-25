@@ -1,7 +1,7 @@
 package output_test
 
 import (
-	"io/ioutil"
+	"io"
 	"os"
 	"sync"
 	"testing"
@@ -50,12 +50,12 @@ func TestFileSaverShouldWriteResults(t *testing.T) {
 	file, err := os.Open(filename)
 	assert.NoError(t, err)
 
-	b, err := ioutil.ReadAll(file)
+	b, err := io.ReadAll(file)
 	assert.NoError(t, err)
 
 	assert.NoError(t, file.Close())
 
-	expected := `{"Target":{"Path":"","Method":"","Depth":0},"StatusCode":0,"URL":{"Scheme":"","Opaque":"","User":null,"Host":"","Path":"","RawPath":"","ForceQuery":false,"RawQuery":"","Fragment":"","RawFragment":""},"ContentLength":0}
+	expected := `{"Target":{"Path":"","Method":"","Depth":0},"StatusCode":0,"URL":{"Scheme":"","Opaque":"","User":null,"Host":"","Path":"","Fragment":"","RawQuery":"","RawPath":"","RawFragment":"","ForceQuery":false,"OmitHost":false},"ContentLength":0}
 `
 	assert.Equal(
 		t,

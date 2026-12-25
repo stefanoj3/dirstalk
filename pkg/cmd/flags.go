@@ -23,6 +23,7 @@ const (
 	flagScanHeader                          = "header"
 	flagScanResultOutput                    = "out"
 	flagShouldSkipSSLCertificatesValidation = "no-check-certificate"
+	flagShouldEnableLegacyTLSCiphers        = "tls-legacy-ciphers"
 
 	flagIgnore20xWithEmptyBody = "ignore-empty-body"
 

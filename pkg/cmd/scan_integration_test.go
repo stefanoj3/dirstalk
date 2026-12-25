@@ -1,7 +1,8 @@
 package cmd_test
 
 import (
-	"io/ioutil"
+	"crypto/tls"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -31,6 +32,7 @@ func TestScanCommand(t *testing.T) {
 
 				return
 			}
+
 			if r.URL.Path == "/potato" {
 				w.WriteHeader(http.StatusOK)
 
@@ -150,7 +152,7 @@ func TestScanShouldWriteOutput(t *testing.T) {
 	file, err := os.Open(outputFilename)
 	assert.NoError(t, err)
 
-	b, err := ioutil.ReadAll(file)
+	b, err := io.ReadAll(file)
 	assert.NoError(t, err, "failed to read file content")
 
 	assert.Contains(t, string(b), testServer.Listener.Addr().String())
@@ -296,6 +298,7 @@ func TestScanWithRemoteDictionary(t *testing.T) {
 home/index.php
 blabla
 `
+
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(dict)) //nolint:errcheck
 		}),
@@ -740,6 +743,69 @@ func TestScanShouldBeAbleToSkipSSLCertificatesCheck(t *testing.T) {
 	assert.Equal(t, 16, serverAssertion.Len())
 
 	assert.NotContains(t, loggerBuffer.String(), "certificate signed by unknown authority")
+}
+
+func TestScanShouldFailToCommunicateWithServerAcceptingOnlyLegacyTLSCiphers(t *testing.T) {
+	logger, loggerBuffer := test.NewLogger()
+
+	c := createCommand(logger)
+	assert.NotNil(t, c)
+
+	testServer, serverAssertion := test.NewLegacyTLSServerWithAssertion(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}),
+		tls.TLS_RSA_WITH_AES_128_CBC_SHA,
+	)
+	defer testServer.Close()
+
+	err := executeCommand(
+		c,
+		"scan",
+		testServer.URL,
+		"--dictionary",
+		"testdata/dict2.txt",
+		"--scan-depth",
+		"1",
+		"--no-check-certificate",
+	)
+	assert.NoError(t, err)
+
+	assert.Equal(t, 0, serverAssertion.Len())
+
+	assert.Contains(t, loggerBuffer.String(), "handshake failure")
+}
+
+func TestScanShouldBeAbleToEnableLegacyTLSCiphers(t *testing.T) {
+	logger, loggerBuffer := test.NewLogger()
+
+	c := createCommand(logger)
+	assert.NotNil(t, c)
+
+	testServer, serverAssertion := test.NewLegacyTLSServerWithAssertion(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}),
+		tls.TLS_RSA_WITH_AES_128_CBC_SHA,
+	)
+	defer testServer.Close()
+
+	err := executeCommand(
+		c,
+		"scan",
+		testServer.URL,
+		"--dictionary",
+		"testdata/dict2.txt",
+		"--scan-depth",
+		"1",
+		"--no-check-certificate",
+		"--tls-legacy-ciphers",
+	)
+	assert.NoError(t, err)
+
+	assert.Equal(t, 16, serverAssertion.Len())
+
+	assert.NotContains(t, loggerBuffer.String(), "handshake failure")
 }
 
 func startSocks5TestServer(t *testing.T) net.Listener {

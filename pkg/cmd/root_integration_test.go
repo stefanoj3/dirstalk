@@ -41,8 +41,7 @@ func executeCommand(root *cobra.Command, args ...string) (err error) {
 	buf := new(bytes.Buffer)
 	root.SetOutput(buf)
 
-	a := []string{""}
-	os.Args = append(a, args...) //nolint
+	os.Args = append([]string{""}, args...)
 
 	_, err = root.ExecuteC()
 

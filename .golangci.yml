@@ -1,47 +1,88 @@
 
-# See https://github.com/golangci/golangci-lint/blob/master/.golangci.example.yml
+# See https://golangci-lint.run/docs/configuration/file/
+version: "2"
+
 run:
   tests: true
-  deadline: 5m
-
-linters-settings:
-  errcheck:
-    check-type-assertions: true
-    check-blank: true
-  gocyclo:
-    min-complexity: 20
-  dupl:
-    threshold: 100
-  misspell:
-    locale: US
-  unused:
-    check-exported: false
-  unparam:
-    check-exported: true
+  timeout: 5m
 
 linters:
-  enable-all: true
-  disable:
-    - lll
-    - maligned
-    - gochecknoglobals
-    - stylecheck
-    - golint
-    - goconst
-    - funlen
-    - gomnd
-    - gosimple
-    - goerr113
-    - gofumpt
+  # The linters are listed one by one on purpose: with "default: all" every
+  # golangci-lint upgrade switches on new linters and breaks the build.
+  default: none
+  enable:
+    - asciicheck
+    - bodyclose
+    - dogsled
+    - dupl
+    - errcheck
+    - exhaustive
+    - gochecknoinits
+    - gocognit
+    - gocritic
+    - gocyclo
+    - godot
+    - godox
+    - goprintffuncname
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nakedret
+    - nestif
+    - nlreturn
+    - noctx
+    - nolintlint
+    - prealloc
+    - staticcheck
+    - testpackage
+    - unconvert
+    - unparam
+    - unused
+    - whitespace
+    - wsl_v5
 
-issues:
-  exclude-use-default: false
-  exclude-rules:
-    - path: _test\.go
-      linters:
-        - noctx
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+      # golangci-lint v1 ignored fmt functions by default, v2 no longer does.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+    gocyclo:
+      min-complexity: 20
+    gosec:
+      excludes:
+        # Cookie attributes matter when a server sets them, dirstalk only sends cookies.
+        - G124
+    dupl:
+      threshold: 100
+    misspell:
+      locale: US
+    staticcheck:
+      # In golangci-lint v2 staticcheck also carries the checks of the old gosimple (S1*)
+      # and stylecheck (ST1*) linters, which this project always kept switched off.
+      checks:
+        - all
+        - -S1*
+        - -ST1*
+    unparam:
+      check-exported: true
 
-# output configuration options
-output:
-  # colored-line-number|line-number|json|tab|checkstyle|code-climate, default is "colored-line-number"
-  format: colored-line-number
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - noctx
+      # Bare bones server used only by the functional tests.
+      - path: cmd/testserver/
+        linters:
+          - gosec
+
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - goimports

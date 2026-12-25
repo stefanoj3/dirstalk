@@ -23,9 +23,10 @@ func NewClientFromConfig(
 	headers map[string]string,
 	shouldCacheRequests bool,
 	shouldSkipSSLCertificatesValidation bool,
+	shouldEnableLegacyTLSCiphers bool,
 	u *url.URL,
 ) (*http.Client, error) {
-	transport := buildTransport(shouldSkipSSLCertificatesValidation)
+	transport := buildTransport(shouldSkipSSLCertificatesValidation, shouldEnableLegacyTLSCiphers)
 
 	c := &http.Client{
 		Timeout:   time.Millisecond * time.Duration(timeoutInMilliseconds),
@@ -87,7 +88,19 @@ func NewClientFromConfig(
 	return c, nil
 }
 
-func buildTransport(shouldSkipSSLCertificatesValidation bool) *http.Transport {
+// legacyCipherSuites are the suites Go clients offered by default until RSA key
+// exchange (Go 1.22) and 3DES (Go 1.23) were dropped from the defaults. Servers too
+// old to support anything better can be reached only by offering them explicitly.
+var legacyCipherSuites = []uint16{
+	tls.TLS_RSA_WITH_AES_128_GCM_SHA256,
+	tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
+	tls.TLS_RSA_WITH_AES_128_CBC_SHA,
+	tls.TLS_RSA_WITH_AES_256_CBC_SHA,
+	tls.TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA,
+	tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,
+}
+
+func buildTransport(shouldSkipSSLCertificatesValidation bool, shouldEnableLegacyTLSCiphers bool) *http.Transport {
 	transport := http.Transport{
 		MaxIdleConns:          100,
 		IdleConnTimeout:       90 * time.Second,
@@ -95,10 +108,30 @@ func buildTransport(shouldSkipSSLCertificatesValidation bool) *http.Transport {
 		ExpectContinueTimeout: 1 * time.Second,
 	}
 
-	if shouldSkipSSLCertificatesValidation {
-		//nolint:gosec
-		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	if !shouldSkipSSLCertificatesValidation && !shouldEnableLegacyTLSCiphers {
+		return &transport
+	}
+
+	//nolint:gosec
+	transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: shouldSkipSSLCertificatesValidation}
+
+	if shouldEnableLegacyTLSCiphers {
+		transport.TLSClientConfig.CipherSuites = cipherSuitesIncludingLegacy()
 	}
 
 	return &transport
+}
+
+// cipherSuitesIncludingLegacy returns the suites Go considers safe plus the legacy
+// ones, so that enabling the legacy suites does not take any modern suite away.
+func cipherSuitesIncludingLegacy() []uint16 {
+	safeSuites := tls.CipherSuites()
+
+	suites := make([]uint16, 0, len(safeSuites)+len(legacyCipherSuites))
+
+	for _, suite := range safeSuites {
+		suites = append(suites, suite.ID)
+	}
+
+	return append(suites, legacyCipherSuites...)
 }

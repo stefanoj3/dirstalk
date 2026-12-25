@@ -1,6 +1,7 @@
 package test
 
 import (
+	"crypto/tls"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -18,6 +19,26 @@ func NewTSLServerWithAssertion(handler http.HandlerFunc) (*httptest.Server, *Ser
 	serverAssertion := &ServerAssertion{}
 
 	server := httptest.NewUnstartedServer(serverAssertion.wrap(handler))
+	server.StartTLS()
+
+	return server, serverAssertion
+}
+
+// NewLegacyTLSServerWithAssertion starts a TLS server that accepts only the given cipher suite,
+// to simulate servers too old to support what clients offer by default.
+func NewLegacyTLSServerWithAssertion(
+	handler http.HandlerFunc,
+	cipherSuite uint16,
+) (*httptest.Server, *ServerAssertion) {
+	serverAssertion := &ServerAssertion{}
+
+	server := httptest.NewUnstartedServer(serverAssertion.wrap(handler))
+	// TLS 1.3 suites cannot be restricted, so the server must stop at TLS 1.2.
+	//nolint:gosec
+	server.TLS = &tls.Config{
+		MaxVersion:   tls.VersionTLS12,
+		CipherSuites: []uint16{cipherSuite},
+	}
 	server.StartTLS()
 
 	return server, serverAssertion
