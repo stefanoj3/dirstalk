@@ -5,21 +5,22 @@ jobs:
   ci:
     strategy:
       matrix:
-        go-version: [1.18.x]
-        platform: [macOS-latest, ubuntu-18.04]
+        go-version: [1.27.x]
+        platform: [macOS-latest, ubuntu-latest]
     name: Continuous Integration on go ${{ matrix.go-version }}/${{ matrix.platform }}
     runs-on: ${{ matrix.platform }}
     steps:
+      # Checkout comes first: setup-go reads go.mod to build its module cache key.
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
       - name: Set up Go
-        uses: actions/setup-go@v1
+        uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go-version }}
         id: go
-
-      - name: Checkout code
-        uses: actions/checkout@v1
-        with:
-          fetch-depth: 1
 
       - name: Debug
         run: |
@@ -38,7 +39,7 @@ jobs:
         run: make dep
 
       - name: Check codestyle
-        if: matrix.platform == 'ubuntu-18.04'
+        if: matrix.platform == 'ubuntu-latest'
         run: |
           export PATH=$PATH:$(go env GOPATH)/bin
           make check
@@ -50,8 +51,8 @@ jobs:
         run: make functional-tests
 
       - name: Codecov coverage upload
-        if: matrix.platform == 'ubuntu-18.04'
-        uses: codecov/codecov-action@v1.0.2
+        if: matrix.platform == 'ubuntu-latest'
+        uses: codecov/codecov-action@v5
         with:
           token: ${{secrets.CODECOV_TOKEN}}
-          file: ./coverage.txt
+          files: ./coverage.txt

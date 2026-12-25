@@ -78,6 +78,7 @@ func TestNewDictionaryFromRemoteFile(t *testing.T) {
 something
 potato
 `
+
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(dict)) //nolint:errcheck
 		}),

@@ -7,7 +7,9 @@ DATE=$(shell date +%s)
 LD_FLAGS=-extldflags '-static' -X github.com/stefanoj3/dirstalk/pkg/cmd.Version=$(VERSION) -X github.com/stefanoj3/dirstalk/pkg/cmd.BuildTime=$(DATE)
 
 ifeq ($(CI), true)
-TESTARGS=-v -race -coverprofile=coverage.txt -covermode=atomic -timeout 20s -cpu 24
+# -coverpkg makes code count as covered when the tests of another package exercise it;
+# without it the helpers in pkg/common/test, which have no tests of their own, count as 0%.
+TESTARGS=-v -race -coverprofile=coverage.txt -covermode=atomic -coverpkg=./... -timeout 20s -cpu 24
 endif
 
 .PHONY: dep
@@ -29,7 +31,7 @@ functional-tests: build build-testserver
 .PHONY: check
 ## Run checks against the codebase
 check:
-	docker run -t --rm -v $(PWD):/app -w /app golangci/golangci-lint:v1.30-alpine golangci-lint run -v
+	docker run -t --rm -v $(PWD):/app -w /app golangci/golangci-lint:v2.16.0 golangci-lint run -v
 
 .PHONY: fix
 ## Run goimports against the source code

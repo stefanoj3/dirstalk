@@ -22,5 +22,6 @@ type Config struct {
 	Headers                             map[string]string
 	Out                                 string
 	ShouldSkipSSLCertificatesValidation bool
+	ShouldEnableLegacyTLSCiphers        bool
 	IgnoreEmpty20xResponses             bool
 }

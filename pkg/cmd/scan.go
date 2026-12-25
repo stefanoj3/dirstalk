@@ -118,7 +118,7 @@ func NewScanCommand(logger *logrus.Logger) *cobra.Command {
 	cmd.Flags().StringArray(
 		flagScanHeader,
 		[]string{},
-		"header to add to each request; eg name=value (can be specified multiple times)",
+		"header to add to each request; eg \"name: value\" (can be specified multiple times)",
 	)
 
 	cmd.Flags().String(
@@ -131,6 +131,13 @@ func NewScanCommand(logger *logrus.Logger) *cobra.Command {
 		flagShouldSkipSSLCertificatesValidation,
 		false,
 		"to skip checking the validity of SSL certificates",
+	)
+
+	cmd.Flags().Bool(
+		flagShouldEnableLegacyTLSCiphers,
+		false,
+		"also offer the old TLS ciphers (RSA key exchange and 3DES) that are disabled by default because "+
+			"they are weak; use it when a legacy server refuses the connection with a TLS handshake failure",
 	)
 
 	cmd.Flags().Bool(
@@ -305,6 +312,7 @@ func buildScannerClient(cnf *scan.Config, u *url.URL) (*http.Client, error) {
 		cnf.Headers,
 		cnf.CacheRequests,
 		cnf.ShouldSkipSSLCertificatesValidation,
+		cnf.ShouldEnableLegacyTLSCiphers,
 		u,
 	)
 	if err != nil {
@@ -324,6 +332,7 @@ func buildDictionaryClient(cnf *scan.Config, u *url.URL) (*http.Client, error) {
 		cnf.Headers,
 		cnf.CacheRequests,
 		cnf.ShouldSkipSSLCertificatesValidation,
+		cnf.ShouldEnableLegacyTLSCiphers,
 		u,
 	)
 	if err != nil {

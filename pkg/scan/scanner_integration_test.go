@@ -57,6 +57,7 @@ func TestScannerWillLogAnErrorWithInvalidDictionary(t *testing.T) {
 		nil,
 		true,
 		false,
+		false,
 		test.MustParseURL(t, testServer.URL),
 	)
 	assert.NoError(t, err)
@@ -92,6 +93,7 @@ func TestScannerWillNotRedirectIfStatusCodeIsInvalid(t *testing.T) {
 	testServer, serverAssertion := test.NewServerWithAssertion(
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Add("location", "/potato")
+
 			if r.URL.Path == "/home" {
 				w.WriteHeader(http.StatusOK)
 
@@ -111,6 +113,7 @@ func TestScannerWillNotRedirectIfStatusCodeIsInvalid(t *testing.T) {
 		nil,
 		nil,
 		true,
+		false,
 		false,
 		test.MustParseURL(t, testServer.URL),
 	)
@@ -183,6 +186,7 @@ func TestScannerWillChangeMethodForRedirect(t *testing.T) {
 		nil,
 		true,
 		false,
+		false,
 		test.MustParseURL(t, testServer.URL),
 	)
 	assert.NoError(t, err)
@@ -252,6 +256,7 @@ func TestScannerWhenOutOfDepthWillNotFollowRedirect(t *testing.T) {
 		nil,
 		true,
 		false,
+		false,
 		test.MustParseURL(t, testServer.URL),
 	)
 	assert.NoError(t, err)
@@ -319,6 +324,7 @@ func TestScannerWillSkipRedirectWhenLocationHostIsDifferent(t *testing.T) {
 		nil,
 		true,
 		false,
+		false,
 		test.MustParseURL(t, testServer.URL),
 	)
 	assert.NoError(t, err)
@@ -379,6 +385,7 @@ func TestScannerWillIgnoreRequestRedundantError(t *testing.T) {
 		nil,
 		true,
 		false,
+		false,
 		test.MustParseURL(t, testServer.URL),
 	)
 	assert.NoError(t, err)
@@ -434,6 +441,7 @@ func TestCanCancelScanUsingContext(t *testing.T) {
 		nil,
 		true,
 		false,
+		false,
 		test.MustParseURL(t, testServer.URL),
 	)
 	assert.NoError(t, err)
@@ -462,6 +470,7 @@ func TestCanCancelScanUsingContext(t *testing.T) {
 		for range resultsChannel {
 
 		}
+
 		done <- struct{}{}
 	}()
 
